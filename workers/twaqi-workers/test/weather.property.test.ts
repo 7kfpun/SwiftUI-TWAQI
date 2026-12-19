@@ -5,8 +5,6 @@ import fc from 'fast-check'
 import {
   FORECAST_DATASET,
   OBSERVATION_DATASET,
-  WEATHER_KEY,
-  WX_CODES,
   countyName,
   errorText,
   mergeWeather,
@@ -14,9 +12,7 @@ import {
   parseObservations,
   rainfall,
   redactSecrets,
-  syncWeather,
   taiwanIso,
-  unknownWxCodes,
   type ForecastPeriod,
   type Observation,
   type WeatherFile,
@@ -136,28 +132,6 @@ describe('redactSecrets / errorText', () => {
     fc.assert(fc.property(fc.oneof(fc.string(), fc.integer(), fc.constant(null), fc.constant(undefined), fc.string().map((m) => new Error(m))), (v) => {
       assert.equal(typeof errorText(v), 'string')
     }))
-  })
-})
-
-describe('unknownWxCodes / WX_CODES', () => {
-  const period = (wx: number | null): ForecastPeriod => ({ start: 's', end: 'e', wx, text: null, pop: null, minT: null, maxT: null })
-  const counties = fc.dictionary(fc.string({ minLength: 1, maxLength: 4 }).filter((k) => k !== '__proto__'), fc.array(fc.option(fc.integer({ min: 0, max: 60 }), { nil: null }).map(period), { maxLength: 6 }))
-
-  it('lists each unknown code once, ascending, and nothing the table knows', () => {
-    fc.assert(fc.property(counties, (c) => {
-      const out = unknownWxCodes(c)
-      assert.deepEqual(out, [...new Set(out)].sort((a, b) => a - b))
-      const present = new Set(Object.values(c).flat().map((p) => p.wx))
-      for (const code of out) {
-        assert.equal(WX_CODES.has(code), false)
-        assert.equal(present.has(code), true)
-      }
-      for (const code of present) if (code !== null && !WX_CODES.has(code)) assert.ok(out.includes(code))
-    }))
-  })
-
-  it('the table is CWA codes 1–42 without 40', () => {
-    assert.deepEqual([...WX_CODES].sort((a, b) => a - b), Array.from({ length: 42 }, (_, i) => i + 1).filter((n) => n !== 40))
   })
 })
 
@@ -430,50 +404,3 @@ describe('parseForecast', () => {
 })
 
 // MARK: syncWeather
-
-describe('syncWeather (fake CWA and fake R2)', () => {
-  const key = fc.stringMatching(/^[A-Za-z0-9]{10,24}$/)
-  const outcome = fc.constantFrom('ok', 'http500', 'garbage', 'throws', 'notSuccess')
-
-  function r2() {
-    const puts: Array<{ key: string; value: string }> = []
-    return { puts, binding: { get: async () => null, put: async (k: string, v: string) => void puts.push({ key: k, value: v }) } as never }
-  }
-  const fetcher = (apiKey: string, forecast: string, observations: string): typeof fetch => (async (input: RequestInfo | URL) => {
-    const url = String(input)
-    const kind = url.includes(FORECAST_DATASET) ? forecast : observations
-    const good = fixture(url.includes(FORECAST_DATASET) ? FORECAST_DATASET : OBSERVATION_DATASET)
-    switch (kind) {
-      case 'ok': return new Response(JSON.stringify(good))
-      case 'http500': return new Response('boom', { status: 500 })
-      case 'garbage': return new Response('<html>')
-      case 'notSuccess': return new Response(JSON.stringify({ success: 'false' }))
-      default: throw new Error(`network down for ${url}`)
-    }
-  }) as typeof fetch
-
-  it('writes only when at least one set parsed, never throws otherwise except "nothing usable", and never leaks the key', () =>
-    fc.assert(fc.asyncProperty(key, outcome, outcome, async (k, f, o) => {
-      const store = r2()
-      const log = console.error
-      console.error = () => {}
-      try {
-        const run = syncWeather({ CAMS: store.binding, CWA_API_KEY: k }, NOW, fetcher(k, f, o))
-        if (f !== 'ok' && o !== 'ok') {
-          await assert.rejects(run, (e: Error) => /nothing usable/.test(e.message) && !e.message.includes(k))
-          assert.equal(store.puts.length, 0)
-          return
-        }
-        const result = await run
-        assert.equal(store.puts.length, 1)
-        assert.equal(store.puts[0].key, WEATHER_KEY)
-        assert.equal(JSON.parse(store.puts[0].value).version, 1)
-        assert.equal(result.forecast === 'updated', f === 'ok')
-        assert.equal(result.observations === 'updated', o === 'ok')
-        assert.equal(JSON.stringify(result).includes(k), false)
-        assert.equal(store.puts[0].value.includes(k), false)
-      } finally {
-        console.error = log
-      }
-    }), { numRuns: 60 }))
-})

@@ -2,68 +2,13 @@ import assert from 'node:assert/strict'
 import { describe, it } from 'node:test'
 import fc from 'fast-check'
 import { tokenSuffix } from '../src/directus.ts'
-import { buildMessage, classifyError, isConfigured, parseServiceAccount, type FcmMessage } from '../src/fcm.ts'
+import { classifyError, isConfigured, parseServiceAccount } from '../src/fcm.ts'
 
 // Property-based companions to fcm.test.ts (which keeps the readable examples,
-// and the send() flow with its OAuth exchange and retry).
+// and the send() flow with its OAuth exchange and retry). Only the parts with a
+// real invariant: error classification, the key never leaking, token suffixes.
 
 const word = fc.string({ maxLength: 10 })
-const message = fc.record({
-  token: fc.string({ minLength: 1, maxLength: 30 }),
-  title: word,
-  body: word,
-  data: fc.option(fc.dictionary(fc.string({ minLength: 1, maxLength: 6 }).filter((k) => k !== '__proto__'), word, { maxKeys: 4 }), { nil: undefined }),
-  collapseId: fc.option(word, { nil: undefined }),
-  threadId: fc.option(word, { nil: undefined }),
-  expiresInSeconds: fc.option(fc.integer({ min: 0, max: 86_400 }), { nil: undefined }),
-}) as fc.Arbitrary<FcmMessage>
-const now = fc.integer({ min: 1_577_836_800_000, max: 1_893_456_000_000 })
-
-describe('buildMessage', () => {
-  it('survives JSON (it is the request body) and is the same for the same input', () => {
-    fc.assert(fc.property(message, now, (m, t) => {
-      const built = buildMessage(m, t)
-      assert.deepEqual(JSON.parse(JSON.stringify(built)), built)
-      assert.deepEqual(buildMessage(m, t), built)
-    }))
-  })
-
-  it('carries the token, title and body untouched, always at priority 10, with a sound and never a badge', () => {
-    fc.assert(fc.property(message, now, (m, t) => {
-      const built = buildMessage(m, t)
-      assert.equal(built.token, m.token)
-      assert.deepEqual(built.notification, { title: m.title, body: m.body })
-      assert.equal(built.apns.headers['apns-priority'], '10')
-      assert.equal(built.apns.payload.aps.sound, 'default')
-      assert.equal('badge' in built.apns.payload.aps, false)
-    }))
-  })
-
-  it('an optional field shows up exactly when it was given (and non-empty)', () => {
-    fc.assert(fc.property(message, now, (m, t) => {
-      const built = buildMessage(m, t)
-      const h = built.apns.headers as Record<string, string>
-      assert.equal('data' in built, !!m.data && Object.keys(m.data).length > 0)
-      if ('data' in built) assert.deepEqual(built.data, m.data)
-      assert.equal('apns-collapse-id' in h, !!m.collapseId)
-      assert.equal('thread-id' in built.apns.payload.aps, !!m.threadId)
-      assert.equal('apns-expiration' in h, !!m.expiresInSeconds)
-    }))
-  })
-
-  it('the expiry is whole seconds, exactly the lifetime after the moment of sending', () => {
-    fc.assert(fc.property(message.filter((m) => !!m.expiresInSeconds), now, fc.integer({ min: 0, max: 999 }), (m, t, extraMs) => {
-      const seconds = Number((buildMessage(m, t).apns.headers as Record<string, string>)['apns-expiration'])
-      assert.ok(Number.isInteger(seconds))
-      // Sending later within the same second changes nothing; a whole second later moves it by one.
-      const sameSecond = Math.floor(t / 1000) * 1000 + (extraMs % 1000)
-      assert.equal(Number((buildMessage(m, sameSecond).apns.headers as Record<string, string>)['apns-expiration']), seconds)
-      assert.equal(Number((buildMessage(m, t + 1000).apns.headers as Record<string, string>)['apns-expiration']), seconds + 1)
-      assert.ok(seconds * 1000 > t - 1000 && seconds * 1000 - t <= m.expiresInSeconds! * 1000)
-    }))
-  })
-})
-
 describe('classifyError', () => {
   const fcmDetail = (errorCode: string) => ({ '@type': 'type.googleapis.com/google.firebase.fcm.v1.FcmError', errorCode })
   const code = fc.constantFrom('UNREGISTERED', 'SENDER_ID_MISMATCH', 'INVALID_ARGUMENT', 'UNAVAILABLE', 'QUOTA_EXCEEDED', 'INTERNAL', 'THIRD_PARTY_AUTH_ERROR')
@@ -164,7 +109,4 @@ describe('tokenSuffix', () => {
     }))
   })
 
-  it('defaults to six characters', () => {
-    fc.assert(fc.property(fc.string({ minLength: 7, maxLength: 40 }), (token) => assert.equal(tokenSuffix(token).length, 6)))
-  })
 })

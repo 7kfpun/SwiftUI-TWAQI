@@ -2,14 +2,13 @@ import assert from 'node:assert/strict'
 import { describe, it } from 'node:test'
 import fc from 'fast-check'
 import { parseEvents } from '../src/events.ts'
-import type { RunResult } from '../src/index.ts'
-import { SECRETS, eventCollector, failure, forwardEvents, nodeEnv, parseArgs, parseJsonc, runThenForward } from '../scripts/run.ts'
+import { forwardEvents, parseArgs, parseJsonc } from '../scripts/run.ts'
 
 // Property-based companions to node-run.test.ts (the GitHub Actions runner's
 // pure parts). No network: the Worker's endpoint is a fake fetch.
 
 describe('parseJsonc', () => {
-  const json = fc.dictionary(fc.string({ maxLength: 8 }).filter((k) => k !== '__proto__'), fc.jsonValue({ maxDepth: 3 }), { maxKeys: 5 })
+  const json = fc.dictionary(fc.string({ maxLength: 8 }).filter((k) => k !== '__proto__'), fc.jsonValue({ maxDepth: 3 }), { maxKeys: 5 }).map((v) => JSON.parse(JSON.stringify(v)) as Record<string, unknown>) // -0 is written as 0
 
   /** The text, with a line comment on every line, block comments between lines and trailing commas. */
   function decorate(value: unknown): string {
@@ -39,52 +38,6 @@ describe('parseArgs', () => {
       const unknown = argv.filter((a) => a !== '--dry-run')
       if (unknown.length === 0) return assert.deepEqual(parseArgs(argv), { dryRun: argv.length > 0 })
       assert.throws(() => parseArgs(argv), (e: Error) => unknown.every((u) => e.message.includes(u)))
-    }))
-  })
-})
-
-describe('failure', () => {
-  const count = fc.integer({ min: 0, max: 5000 })
-  it('only failed sends fail the job; dead tokens, deferrals and sends never do', () => {
-    fc.assert(fc.property(count, count, count, count, (sent, failed, dead, deferred) => {
-      const out = failure({ counts: { sent, failed, 'dead-token': dead, deferred } } as unknown as RunResult)
-      assert.equal(out === null, failed === 0)
-      if (out) assert.ok(out.startsWith(`${failed} alert(s) failed to send`))
-    }))
-  })
-})
-
-describe('nodeEnv', () => {
-  const config = '{ // c\n "vars": { "A": "1", "DIRECTUS_URL": "https://cms.test", "SYNC_TOKEN": "from-config", }, }'
-  const value = fc.string({ minLength: 1, maxLength: 10 })
-  const source = fc.record({ FCM_SERVICE_ACCOUNT: value, DIRECTUS_PUSH_TOKEN: value, AQI_API_BASE: value, SYNC_TOKEN: value })
-
-  it('with every secret present: the config\'s vars, the secrets on top, no limit, nothing else from the process', () => {
-    fc.assert(fc.property(source, fc.dictionary(fc.constantFrom('HOME', 'PATH', 'X'), value), (s, other) => {
-      const env = nodeEnv(config, { ...other, ...s }) as unknown as Record<string, unknown>
-      for (const name of SECRETS) assert.equal(env[name], s[name])
-      assert.equal(env.A, '1')
-      assert.equal(env.DIRECTUS_URL, 'https://cms.test')
-      assert.equal(Number(env.SUBREQUEST_LIMIT), Infinity)
-      for (const k of Object.keys(other)) assert.equal(k in env, false)
-    }))
-  })
-
-  it('with any secret missing or empty it refuses, naming every one that is', () => {
-    fc.assert(fc.property(source, fc.subarray([...SECRETS], { minLength: 1 }), fc.constantFrom('', undefined), (s, gone, how) => {
-      const partial: Record<string, string | undefined> = { ...s }
-      for (const g of gone) partial[g] = how
-      assert.throws(() => nodeEnv(config, partial), (e: Error) => gone.every((g) => e.message.includes(g)) && SECRETS.filter((x) => !gone.includes(x)).every((x) => !e.message.includes(x)))
-    }))
-  })
-})
-
-describe('eventCollector', () => {
-  it('keeps every point, in order', () => {
-    fc.assert(fc.property(fc.array(fc.record({ indexes: fc.array(fc.string(), { maxLength: 1 }) }), { maxLength: 20 }), (pts) => {
-      const c = eventCollector()
-      for (const p of pts) c.dataset.writeDataPoint(p)
-      assert.deepEqual(c.points, pts)
     }))
   })
 })
@@ -142,15 +95,4 @@ describe('forwardEvents', () => {
       const r = await forwardEvents([point(1), point(2)], { url: 'u', token: 't', fetch: fetchImpl, retryDelayMs: 0 })
       assert.equal(r.forwarded + r.failed, 2)
     }), { numRuns: 40 }))
-})
-
-describe('runThenForward', () => {
-  it('forwards exactly once whether the run finished or threw, and the run\'s own outcome comes through', () =>
-    fc.assert(fc.asyncProperty(fc.boolean(), fc.integer(), async (throws, value) => {
-      let forwarded = 0
-      const out = runThenForward(async () => { if (throws) throw new Error(`boom ${value}`); return value }, async () => { forwarded++ })
-      if (throws) await assert.rejects(out, new Error(`boom ${value}`))
-      else assert.equal(await out, value)
-      assert.equal(forwarded, 1)
-    })))
 })

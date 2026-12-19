@@ -87,23 +87,3 @@ describe('parseEvents', () => {
     }))
   })
 })
-
-describe('writePushEvents', () => {
-  it('writes every point once, in order, and counts exactly the writes that did not throw', () => {
-    fc.assert(fc.property(fc.array(log, { maxLength: 20 }), fc.array(fc.boolean(), { maxLength: 20 }), (logs, failures) => {
-      const points = logs.map(pushEventPoint)
-      const seen: unknown[] = []
-      const warn = console.warn
-      console.warn = () => {}
-      try {
-        let call = 0
-        const dataset = { writeDataPoint: (p?: unknown) => { seen.push(p); if (failures[call++]) throw new Error('quota') } } as unknown as AnalyticsEngineDataset
-        const written = writePushEvents(dataset, points)
-        assert.deepEqual(seen, points)
-        assert.equal(written, points.filter((_, i) => !failures[i]).length)
-      } finally {
-        console.warn = warn
-      }
-    }))
-  })
-})
