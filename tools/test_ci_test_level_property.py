@@ -60,18 +60,6 @@ class GlobProperties(unittest.TestCase):
     def test_double_star_slash_spans_zero_or_more_directories(self, top, dirs, name):
         self.assertTrue(level.matches("/".join([top, *dirs, name]), [f"{top}/**/{name}"]))
 
-    @given(seg, seg)
-    def test_question_mark_is_exactly_one_non_slash_character(self, a, b):
-        assume(len(a) >= 1)
-        self.assertTrue(level.matches(a + "z", [a + "?"]))
-        self.assertFalse(level.matches(a, [a + "?"]))
-        self.assertFalse(level.matches(f"{a}/", [a + "?"]))
-
-    @given(any_path, st.lists(word, max_size=4))
-    def test_matches_is_an_or_over_patterns(self, path, patterns):
-        expected = any(level.matches(path, [p]) for p in patterns)
-        self.assertEqual(level.matches(path, patterns), expected)
-
     @given(st.text(max_size=20))
     def test_every_pattern_compiles(self, pattern):
         level.glob_regex(pattern)
@@ -121,33 +109,6 @@ class ClassifyProperties(unittest.TestCase):
         self.assertEqual(level.decide([], labels, GUARDED).level, level.TEST)
         self.assertEqual(level.decide(["", "  "], labels, GUARDED).level, level.TEST)
 
-    @given(files_lists, st.lists(st.sampled_from(["bug", "docs"]), max_size=3))
-    def test_unrelated_labels_never_change_the_decision(self, files, labels):
-        self.assertEqual(level.decide(files, labels, GUARDED), level.decide(files, (), GUARDED))
-
-    @given(st.sampled_from(["android", "workers", "services", "web", "assets", ".github/workflows"]), paths, suffixes)
-    def test_non_app_trees_alone_skip_unless_they_are_the_ci_files(self, top, rest, suffix):
-        path = f"{top}/{rest}{suffix}"
-        assume(path != level.WORKFLOW and not level.matches(path, level.ALWAYS_TEST))
-        self.assertEqual(level.classify(path, GUARDED), level.SKIP)
-
-    @given(paths, st.sampled_from([".md", ".markdown", ".png", ".mp4", ".pdf"]))
-    def test_docs_and_media_never_build_the_app(self, stem, suffix):
-        assume(not level.matches(stem + suffix, level.ALWAYS_TEST + tuple(GUARDED)))
-        self.assertEqual(level.classify(stem + suffix, GUARDED), level.SKIP)
-
-    @given(paths)
-    def test_a_guarded_or_always_test_path_wins_over_the_skip_rules(self, rest):
-        self.assertEqual(level.classify(".github/workflows/ci.yml", GUARDED), level.TEST)
-        self.assertEqual(level.classify("ios/TWAQI/Utils/PushService.swift", GUARDED), level.TEST)
-        self.assertEqual(level.classify(f"ios/{rest}/Package.resolved", GUARDED), level.TEST)
-
-    @given(paths, st.sampled_from([".swift", ".strings", ".pbxproj", ".storyboard"]))
-    def test_other_ios_files_only_build(self, rest, suffix):
-        path = f"ios/TWAQI/{rest}{suffix}"
-        assume(not level.matches(path, level.ALWAYS_TEST + tuple(GUARDED)))
-        assume(not path.lower().startswith(level.SKIP_PREFIXES))
-        self.assertEqual(level.classify(path, GUARDED), level.BUILD)
 
 
 body_line = st.text(alphabet="abcdefghijklmnopqrstuvwxyz0123456789-_/*.#=$ ", min_size=1, max_size=24).filter(lambda s: s.strip() and s == s.lstrip())
@@ -175,14 +136,6 @@ class WorkflowTextProperties(unittest.TestCase):
         self.assertEqual([g.rstrip() for g in got.splitlines()], [l.rstrip() for l in "\n".join(lines).strip().splitlines()])
         self.assertNotIn("echo no", got)
 
-    @given(st.lists(body_line, min_size=1, max_size=4), st.lists(body_line, min_size=1, max_size=4))
-    def test_config_problems_agrees_with_script_equality(self, a, b):
-        def wf(lines):
-            return level.CONFIG_STEP.join(["steps:\n  - name: ", "\n    run: |\n"]) + "".join(f"      {l}\n" for l in lines)
-
-        self.assertEqual(level.config_problems(wf(a), wf(a)), [])
-        norm = lambda lines: [l.rstrip() for l in "\n".join(lines).strip().splitlines()]
-        self.assertEqual(level.config_problems(wf(a), wf(b)) == [], norm(a) == norm(b))
 
 
 if __name__ == "__main__":

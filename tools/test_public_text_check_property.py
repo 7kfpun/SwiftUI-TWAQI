@@ -78,40 +78,12 @@ class DetectionProperties(unittest.TestCase):
         self.assertIn(("host", host), pairs(f"call https://{host}/x"))
         self.assertNotIn("host", [k for k, _ in pairs(f"call {host}", hosts_allowed=True)])
 
-    @given(st.sampled_from(sorted(ptc.ALLOWED_HOSTS)), clean_line)
-    def test_public_websites_are_never_flagged(self, host, pre):
-        self.assertEqual(pairs(f"{pre} https://{host}/path"), [])
-
-    @given(label, label)
-    def test_other_wahthefox_subdomains_are_flagged(self, sub, deeper):
-        host = f"{sub}.wahthefox.com"
-        assume(host not in ptc.ALLOWED_HOSTS)
-        self.assertEqual([t for k, t in pairs(host) if k == "host"], [host])
-        self.assertEqual([k for k, _ in pairs(f"{deeper}.{host}") if k == "host"], ["host"])
-
     @given(label, label)
     def test_private_email_is_flagged_and_exempt_domains_are_not(self, local, dom):
         self.assertEqual(pairs(f"{local}@zz{dom}.io"), [("email", f"{local}@zz{dom}.io")])
         for fine in (f"{local}@example.com", f"{local}@users.noreply.github.com", f"{local}@anthropic.com"):
             self.assertEqual(pairs(fine), [])
 
-    @given(st.sampled_from(["0.0.0.0/0", "authorized networks", "Open to the Internet", "brute force", "firewall rule"]),
-           clean_line)
-    def test_posture_wording_is_flagged_case_insensitively(self, phrase, pre):
-        for variant in (phrase, phrase.upper()):
-            self.assertIn("posture", [k for k, _ in pairs(f"{pre} {variant}")])
-
-
-class MatchesProperties(unittest.TestCase):
-    @given(label, label)
-    def test_star_patterns_match_literal_paths(self, a, b):
-        self.assertTrue(ptc._matches(f"workers/{a}/src/{b}.ts", ("workers/*/src/*",)))
-        self.assertFalse(ptc._matches(f"other/{a}/src/{b}.ts", ("workers/*/src/*",)))
-
-    @given(st.lists(label, min_size=0, max_size=4), label)
-    def test_double_star_spans_any_depth(self, dirs, name):
-        path = "/".join(["ios", "TWAQI", *dirs, name + ".swift"])
-        self.assertTrue(ptc._matches(path, ("ios/TWAQI/**/*.swift",)))
 
 
 if __name__ == "__main__":

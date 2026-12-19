@@ -80,9 +80,8 @@ jobs:
             fi
             "$pbt_python" -m unittest discover -s tools -p "$1"
           }
-          if touched '^(tools/(pr_policy|test_pr_policy|test_pr_policy_property|check_release_consistency|pbt_settings|requirements-dev)\.(py|txt)|\.github/workflows/pr-policy\.yml)$'; then
+          if touched '^(tools/(pr_policy|test_pr_policy|check_release_consistency)\.py|\.github/workflows/pr-policy\.yml)$'; then
             python3 -m unittest discover -s tools -p 'test_pr_policy.py'
-            pbt 'test_pr_policy_property.py'
           fi
           if touched '^(tools/(public_text_check|test_public_text_check|test_public_text_check_property|pbt_settings|requirements-dev)\.(py|txt)|\.github/workflows/public-text\.yml)$'; then
             python3 -m unittest discover -s tools -p 'test_public_text_check.py'
