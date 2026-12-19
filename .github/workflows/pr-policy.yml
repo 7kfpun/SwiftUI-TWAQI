@@ -71,11 +71,22 @@ jobs:
           if touched '^(tools/(lgtm_gate\.py)|\.github/workflows/lgtm\.yml)$'; then
             python3 tools/lgtm_gate.py --self-test
           fi
-          if touched '^(tools/(pr_policy|test_pr_policy|check_release_consistency)\.py|\.github/workflows/pr-policy\.yml)$'; then
+          pbt_python=""
+          pbt() {
+            if [ -z "$pbt_python" ]; then
+              python3 -m venv "$RUNNER_TEMP/pbt"
+              "$RUNNER_TEMP/pbt/bin/pip" install --quiet -r tools/requirements-dev.txt
+              pbt_python="$RUNNER_TEMP/pbt/bin/python"
+            fi
+            "$pbt_python" -m unittest discover -s tools -p "$1"
+          }
+          if touched '^(tools/(pr_policy|test_pr_policy|test_pr_policy_property|check_release_consistency|pbt_settings|requirements-dev)\.(py|txt)|\.github/workflows/pr-policy\.yml)$'; then
             python3 -m unittest discover -s tools -p 'test_pr_policy.py'
+            pbt 'test_pr_policy_property.py'
           fi
-          if touched '^(tools/(public_text_check|test_public_text_check)\.py|\.github/workflows/public-text\.yml)$'; then
+          if touched '^(tools/(public_text_check|test_public_text_check|test_public_text_check_property|pbt_settings|requirements-dev)\.(py|txt)|\.github/workflows/public-text\.yml)$'; then
             python3 -m unittest discover -s tools -p 'test_public_text_check.py'
+            pbt 'test_public_text_check_property.py'
           fi
           # Any workflow file must still parse.
           for f in $(grep -E '^\.github/workflows/.*\.ya?ml$' <<<"$changed" || true); do
