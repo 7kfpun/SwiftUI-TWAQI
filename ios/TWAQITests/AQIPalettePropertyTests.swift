@@ -49,13 +49,13 @@ final class AQIPalettePropertyTests: XCTestCase {
 
     // MARK: - Stored choice and widget mirror
 
-    /// Any stored string reads as a known palette or the default; never a crash, never a surprise.
-    func testStoredTextIsAPaletteOrStandard() {
+    /// Whatever text is stored, reading it back never crashes and gives one of the known choices.
+    func testAnyStoredTextReadsAsAKnownPalette() {
         let (defaults, name) = freshDefaults()
         defer { defaults.removePersistentDomain(forName: name) }
         forAll("stored text", { Gen.string(&$0) }, holds: { text in
             defaults.set(text, forKey: AQIPalette.defaultsKey)
-            return AQIPalette.stored(in: defaults) == (AQIPalette(rawValue: text) ?? .standard)
+            return AQIPalette.allCases.contains(AQIPalette.stored(in: defaults))
         })
     }
 

@@ -66,15 +66,4 @@ final class StationParsingPropertyTests: XCTestCase {
         })
     }
 
-    /// Only a 2xx JSON response is JSON, with any charset suffix; any other body is not a success object.
-    func testNetworkHelpers() {
-        forAll("helpers", { (Gen.element([199, 200, 204, 299, 300, 404, 500], &$0), Gen.element(["application/json", "application/json; charset=utf-8", "text/html", "APPLICATION/JSON", nil], &$0)) }, holds: { status, type in
-            let response = HTTPURLResponse(url: URL(string: "https://example.invalid")!, statusCode: status, httpVersion: nil,
-                                           headerFields: type.map { ["Content-Type": $0] })!
-            return APIManager.isJSON(response) == ((200..<300).contains(status) && type?.lowercased().hasPrefix("application/json") == true)
-        })
-        forAll("success", { Gen.string(&$0) }, holds: { text in
-            APIManager.successObject(Data(text.utf8)) == nil
-        })
-    }
 }

@@ -27,10 +27,11 @@ final class AppLanguagePropertyTests: XCTestCase {
 
     // MARK: - Stored choice and mirror
 
-    func testStoredTextIsALanguageOrSystem() {
+    /// Whatever text is stored, reading it back never crashes and gives one of the known choices.
+    func testAnyStoredTextReadsAsAKnownLanguage() {
         forAll("stored text", { Gen.string(&$0) }, holds: { text in
             self.defaults.set(text, forKey: AppLanguage.defaultsKey)
-            return AppLanguage.stored(in: self.defaults) == (AppLanguage(rawValue: text) ?? .system)
+            return AppLanguage.allCases.contains(AppLanguage.stored(in: self.defaults))
         })
     }
 

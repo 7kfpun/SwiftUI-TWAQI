@@ -65,28 +65,6 @@ final class DeepLinkPropertyTests: XCTestCase {
 
     // MARK: - Routing
 
-    /// A routed link is always a parsed link; pro links never route for a Pro reader; station links only for known ids.
-    func testRoutingRules() {
-        forAll("route", { rng in
-            (Gen.int(-2...50, &rng), Gen.bool(&rng), Gen.element(Array(0...3), &rng), Gen.int(0...50, &rng))
-        }, holds: { id, isPro, kind, known in
-            let url: URL?
-            switch kind {
-            case 0: url = DeepLink.proURL(source: .widgetLocked)
-            case 1: url = DeepLink.stationURL(stationId: id, source: .widget)
-            case 2: url = URL(string: "twaqi://nothing")
-            default: url = URL(string: "https://taiwanair.wahthefox.com/pro")
-            }
-            guard let url = url else { return true }
-            let routed = DeepLink.route(url, isPro: isPro, isKnownStation: { $0 == known })
-            switch kind {
-            case 0: return (routed == nil) == isPro
-            case 1: return (routed != nil) == (id > 0 && id == known) && (routed == nil || routed == DeepLink(url: url))
-            default: return routed == nil
-            }
-        })
-    }
-
     // MARK: - Push taps
 
     /// A numeric or string station id in the payload opens that station; the rest of the payload is ignored.

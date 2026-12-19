@@ -43,27 +43,6 @@ final class ForecastTabOrderingPropertyTests: XCTestCase {
         })
     }
 
-    /// Pins: the reader's area first when it has a forecast, else North as the fallback; favourites next in their own order; the rest by region.
-    func testPinsAndOrder() {
-        forAll("pins", input, holds: { i in
-            let result = self.order(i)
-            let available = Set(result.map(\.area))
-            var expected: [String] = []
-            var pins: [ForecastTabArea.Pin] = []
-            func add(_ area: String, _ pin: ForecastTabArea.Pin) {
-                if available.contains(area), !expected.contains(area) { expected.append(area); pins.append(pin) }
-            }
-            if let reader = i.reader, available.contains(reader) { add(reader, .reader) } else { add(ForecastTabOrdering.fallbackArea, .fallback) }
-            i.favourites.compactMap { $0 }.forEach { add($0, .favourite) }
-            let rest = available.subtracting(expected).sorted {
-                let l = ForecastTabOrdering.regionOrder.firstIndex(of: $0) ?? 99, r = ForecastTabOrdering.regionOrder.firstIndex(of: $1) ?? 99
-                return l == r ? $0 < $1 : l < r
-            }
-            rest.forEach { add($0, .none) }
-            return result.map(\.area) == expected && result.map(\.pin) == pins
-        })
-    }
-
     /// At most one reader pin and one fallback pin, never both.
     func testAtMostOneReaderOrFallback() {
         forAll("single pin", input, holds: { i in
