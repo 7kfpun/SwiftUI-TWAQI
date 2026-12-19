@@ -296,6 +296,7 @@ dependencies {
     implementation(libs.mlkit.translate)
 
     testImplementation(libs.junit)
+    testImplementation(libs.kotest.property)
     testImplementation(libs.okhttp.mockwebserver)
     testImplementation(libs.kotlinx.coroutines.test)
 }
