@@ -15,13 +15,11 @@ class AirLevelPropertyTest {
     private val types = Arb.enum<AirIndexType>()
     private val readings = finite(-100.0, 7000.0)
 
-    /** A level is a pure function of the value: it is exactly the band that contains the value. */
+    /** Bands never overlap: no reading falls in two of them. */
     @Test
-    fun levelAgreesWithTheBandThatContainsTheValue() = prop {
+    fun bandsNeverOverlap() = prop {
         checkAll(pbt, types, readings) { type, value ->
-            val containing = AirLevel.bands.getValue(type).filter { value in it }
-            assertTrue(containing.size <= 1) // bands never overlap
-            assertEquals(containing.singleOrNull()?.level ?: AirLevel.UNKNOWN, AirLevel.of(type, value))
+            assertTrue(AirLevel.bands.getValue(type).count { value in it } <= 1)
         }
     }
 

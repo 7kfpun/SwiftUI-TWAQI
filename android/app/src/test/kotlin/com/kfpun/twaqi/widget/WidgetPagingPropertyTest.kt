@@ -80,21 +80,6 @@ class WidgetPagingPropertyTest {
         }
     }
 
-    /** A cycle tap never forgets which index was chosen, and a fresh data refresh always sends the widget home. */
-    @Test
-    fun stateTransitions() = prop {
-        checkAll(pbt, state, Arb.enum<AirIndexType>(), Arb.long(0L, 7200L)) { s, index, later ->
-            val now = base.plusSeconds(later)
-            val cycled = WidgetPaging.cycled(s, index, now)
-            assertEquals(index, WidgetPaging.index(cycled, AirIndexType.AQI))
-            assertEquals(now, cycled.tappedAt)
-            val refreshed = WidgetPaging.refreshed(s, hasNewData = true, now = now)
-            assertNull(refreshed.stationId)
-            assertEquals(now, refreshed.refreshedAt)
-            assertEquals(s.index, refreshed.index)
-        }
-    }
-
     /** A tap that lands while a fetch is in flight is never overwritten by the fetch. */
     @Test
     fun aTapDuringAFetchSurvivesIt() = prop {

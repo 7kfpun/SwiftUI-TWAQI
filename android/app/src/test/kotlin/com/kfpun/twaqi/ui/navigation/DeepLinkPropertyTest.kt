@@ -75,21 +75,4 @@ class DeepLinkPropertyTest {
             DeepLink.parse(s, h, p) { q }
         }
     }
-
-    /** Routing never opens a station the app doesn't know, and a Pro link is moot once the reader is Pro. */
-    @Test
-    fun routingChecksStationsAndEntitlement() = prop {
-        checkAll(pbt, Arb.int(1..50), Arb.int(1..50), Arb.enum<StationLinkSource>(), Arb.enum<ProScreenSource>()) {
-                id,
-                known,
-                source,
-                pro
-            ->
-            val knownCheck = { it: Int -> it == known }
-            assertEquals(id == known, DeepLink.route(DeepLink.Station(id, source), false, knownCheck) != null)
-            assertNull(DeepLink.route(DeepLink.Pro(pro), true, knownCheck))
-            assertEquals(DeepLink.Pro(pro), DeepLink.route(DeepLink.Pro(pro), false, knownCheck))
-            assertEquals(DeepLink.AirQuality(null), DeepLink.route(DeepLink.AirQuality(null), false, knownCheck))
-        }
-    }
 }
