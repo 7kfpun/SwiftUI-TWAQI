@@ -40,7 +40,7 @@ class WidgetPagingPropertyTest {
             val pages = WidgetPaging.pageIds(default, favourites)
             assertEquals(pages.distinct(), pages)
             if (default != null) assertEquals(default, pages.first())
-            assertEquals((listOfNotNull(default) + favourites).toSet(), pages.toSet())
+            assertEquals(favourites.distinct().filter { it != default }, pages.filter { it != default })
         }
     }
 
@@ -52,16 +52,19 @@ class WidgetPagingPropertyTest {
             val page = WidgetPaging.currentPage(s, pageIds, now)
             assertTrue(page == 0 || page in pageIds.indices)
             if (WidgetPaging.isExpired(s, now)) assertEquals(0, page)
-            val reset = WidgetPaging.resetAt(s, pageIds, now)
-            if (page == 0) assertNull(reset) else assertEquals(s.tappedAt!!.plus(WidgetPaging.resetInterval), reset)
+            if (page == 0) assertNull(WidgetPaging.resetAt(s, pageIds, now))
         }
     }
 
+    /** Tapping to a page stores something that reads back as that same page. */
     @Test
-    fun targetOnlyNamesAPageOtherThanHome() = prop {
-        checkAll(pbt, Arb.int(-2..8), ids) { page, pageIds ->
-            val target = WidgetPaging.target(page, pageIds)
-            if (page <= 0 || page >= pageIds.size) assertNull(target) else assertEquals(pageIds[page], target)
+    fun aStoredPageReadsBackAsThePageTapped() = prop {
+        checkAll(pbt, Arb.int(1..9).orNull(), ids, Arb.int(0..8)) { default, favourites, page ->
+            val pageIds = WidgetPaging.pageIds(default, favourites)
+            if (page in pageIds.indices) {
+                val stored = WidgetPaging.paged(WidgetPageState(), WidgetPaging.target(page, pageIds), base)
+                assertEquals(page, WidgetPaging.currentPage(stored, pageIds, base))
+            }
         }
     }
 

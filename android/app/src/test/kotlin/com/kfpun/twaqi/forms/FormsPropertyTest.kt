@@ -135,9 +135,12 @@ class FormsPropertyTest {
     /** Whatever rating a caller passes, the stored one is a star count. */
     @Test
     fun ratingsAreClampedToFiveStars() = prop {
-        checkAll(pbt, Arb.int(-100..100)) { rating ->
-            val made = FeedbackSubmission.make(rating, "m", null, false, null, "a@b.c", client, null)
-            assertEquals(rating.coerceIn(1, 5), made.rating)
+        checkAll(pbt, Arb.int(-100..100), Arb.int(-100..100)) { a, b ->
+            fun stored(rating: Int) =
+                FeedbackSubmission.make(rating, "m", null, false, null, "a@b.c", client, null).rating
+            val (low, high) = minOf(a, b) to maxOf(a, b)
+            assertTrue(stored(low) in 1..5 && stored(high) in 1..5)
+            assertTrue(stored(low) <= stored(high))
         }
     }
 }

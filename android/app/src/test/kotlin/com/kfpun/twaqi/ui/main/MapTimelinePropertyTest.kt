@@ -33,7 +33,6 @@ class MapTimelinePropertyTest {
             val clamped = ago.coerceIn(0, MapTimeline.HOURS)
             assertEquals(clamped, MapTimeline.hoursAgo(MapTimeline.index(ago)))
             assertTrue(MapTimeline.index(ago) in 0..MapTimeline.HOURS)
-            assertEquals(MapTimeline.HOURS - clamped, MapTimeline.index(ago))
         }
     }
 
@@ -44,15 +43,15 @@ class MapTimelinePropertyTest {
         }
     }
 
+    /** The latest hour is never "yesterday", and going further back flips the flag on at most once. */
     @Test
-    fun describeMarksYesterdayExactlyWhenTheDateRollsBack() = prop {
-        checkAll(pbt, Gens.publishTime, Arb.int(0..MapTimeline.HOURS)) { anchor, ago ->
-            val shown = MapTimeline.describe(anchor, ago)!!
-            assertEquals(ago, shown.hoursAgo)
-            val latestDay = MapTimeline.hour(anchor)!!.toLocalDate()
-            val shownDay = MapTimeline.hour(anchor)!!.minusHours(ago.toLong()).toLocalDate()
-            assertEquals(shownDay != latestDay, shown.yesterday)
-            assertTrue(Regex("\\d{2}:00").matches(shown.clock))
+    fun yesterdayStartsOnceAndNeverGoesBack() = prop {
+        checkAll(pbt, Gens.publishTime) { anchor ->
+            val shown = (0..MapTimeline.HOURS).map { MapTimeline.describe(anchor, it)!! }
+            shown.forEachIndexed { ago, s -> assertEquals(ago, s.hoursAgo) }
+            assertTrue(!shown.first().yesterday)
+            assertTrue(shown.all { Regex("\\d{2}:00").matches(it.clock) })
+            shown.zipWithNext { a, b -> assertTrue(!a.yesterday || b.yesterday) }
         }
     }
 

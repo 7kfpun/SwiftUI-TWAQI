@@ -75,9 +75,13 @@ class AqiForecastPropertyTest {
     fun forecastIsCappedAtTheLimitAndStartsSoonestFirst() = prop {
         checkAll(pbt, area, forecasts, Arb.int(1..4)) { chosen, rows, limit ->
             val result = AqiForecastMatcher.forecast(chosen + "空品區", null, rows, today = today, limit = limit)
+            val earliest = rows.filter { it.area == chosen && it.forecastDate >= today }
+                .map { it.forecastDate }.distinct().sorted().take(limit)
             if (result != null) {
                 assertTrue(result.days.size in 1..limit)
-                assertEquals(result.days.map { it.forecastDate }, result.days.map { it.forecastDate }.sorted())
+                assertEquals(earliest, result.days.map { it.forecastDate })
+            } else {
+                assertTrue(earliest.isEmpty())
             }
         }
     }

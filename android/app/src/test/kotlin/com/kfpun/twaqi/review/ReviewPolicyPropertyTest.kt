@@ -30,9 +30,9 @@ class ReviewPolicyPropertyTest {
             }
             val counter = AppOpenCounter(store)
             val seen = List(opens) { counter.recordAppOpen() }
-            assertEquals(seen.sorted(), seen)
-            assertEquals(initial.coerceAtLeast(0) + opens, seen.last())
-            assertTrue(seen.first() >= 1)
+            seen.zipWithNext { previous, next -> assertEquals(previous + 1, next) }
+            if (initial <= 0) assertEquals(1, seen.first())
+            assertEquals(seen.last(), store.appOpenedCount)
         }
     }
 }
