@@ -48,6 +48,10 @@ class CheckText(unittest.TestCase):
     def test_emails(self):
         self.assertEqual(kinds("write to info@dllm.io"), [])
         self.assertEqual(kinds("write to info@wahthefox.com"), [])
+        # Any address on the public website's own domain is public too.
+        self.assertEqual(kinds("support@taiwanair.wahthefox.com, A@TaiwanAir.WahTheFox.com"), [])
+        self.assertEqual(kinds("ops@wahthefox.com"), [("email", "ops@wahthefox.com")])
+        self.assertEqual(kinds("x@taiwanair.wahthefox.com.evil.io"), [("email", "x@taiwanair.wahthefox.com.evil.io")])
         self.assertEqual(kinds("Co-Authored-By: Claude <noreply@anthropic.com>"), [])
         self.assertEqual(kinds("icon@2x.png"), [])
         self.assertEqual(kinds("owner is someone@gmail.com"), [("email", "someone@gmail.com")])
