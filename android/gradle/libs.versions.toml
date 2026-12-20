@@ -15,6 +15,8 @@ crashlytics = "3.0.8"
 playPublisher = "4.1.1"
 ktlintGradle = "14.2.0"
 junit = "4.13.2"
+# Property-based tests (TWAQ PDD slice): used from the JUnit tests with a fixed seed.
+kotest = "6.3.0"
 okhttp = "4.12.0"
 kotlinxSerialization = "1.12.0"
 coroutines = "1.11.0"
@@ -69,6 +71,7 @@ firebase-bom = { group = "com.google.firebase", name = "firebase-bom", version.r
 firebase-analytics = { group = "com.google.firebase", name = "firebase-analytics" }
 firebase-crashlytics = { group = "com.google.firebase", name = "firebase-crashlytics" }
 junit = { group = "junit", name = "junit", version.ref = "junit" }
+kotest-property = { group = "io.kotest", name = "kotest-property", version.ref = "kotest" }
 androidx-lifecycle-viewmodel-compose = { group = "androidx.lifecycle", name = "lifecycle-viewmodel-compose", version.ref = "lifecycle" }
 androidx-lifecycle-runtime-compose = { group = "androidx.lifecycle", name = "lifecycle-runtime-compose", version.ref = "lifecycle" }
 okhttp = { group = "com.squareup.okhttp3", name = "okhttp", version.ref = "okhttp" }

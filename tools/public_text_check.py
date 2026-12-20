@@ -79,12 +79,16 @@ IP = re.compile(r"(?<![\d.])(?:25[0-5]|2[0-4]\d|1?\d?\d)(?:\.(?:25[0-5]|2[0-4]\d
 FINE_IPS = {"127.0.0.1", "0.0.0.0"}
 EMAIL = re.compile(r"\b[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}\b")
 FINE_EMAIL = re.compile(
-    r"^info@(wahthefox\.com|dllm\.io)$|@users\.noreply\.github\.com$|^noreply@|@anthropic\.com$|@example\.(com|org|net)$|^[^@]+@[^@]+\.(png|jpg|jpeg|pdf)$",
+    r"^info@(wahthefox\.com|dllm\.io)$|@taiwanair\.wahthefox\.com$|@users\.noreply\.github\.com$|^noreply@|@anthropic\.com$|@example\.(com|org|net)$|@[^@]+\.(test|invalid|example|localhost|tld)$|^[^@]+@[^@]+\.(png|jpg|jpeg|pdf)$",
     re.IGNORECASE,
 )
 POSTURE = re.compile(
     r"0\.0\.0\.0/0|authori[sz]ed[ -]networks?|open to the internet|publicly (?:accessible|reachable|exposed)|"
-    r"brute[ -]?forc|password[- ]guess|firewall rule",
+    # Any "brute force" wording, except a brute-force search/scan as an algorithm: not after
+    # "vs", not inside a camelCase name, not followed by "search" or "scan". The \b after the
+    # word stops it backtracking to "forc" to get past that last check.
+    r"(?<!vs )(?<![A-Za-z])brute[ -]?forc(?:e|ed|es|ing)?\b(?![ -](?:search|scan))|"
+    r"password[- ]guess|firewall rule",
     re.IGNORECASE,
 )
 
