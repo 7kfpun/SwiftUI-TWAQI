@@ -69,7 +69,8 @@ class DetectionProperties(unittest.TestCase):
         flagged = [t for k, t in pairs(text) if k == "ip"]
         if ip in ptc.FINE_IPS and not cidr:
             self.assertEqual(flagged, [])
-        elif ip not in ptc.FINE_IPS:
+        else:
+            # Anything else, including an exempt address with a range suffix, is flagged whole.
             self.assertEqual(flagged, [ip + cidr])
 
     @given(label, st.sampled_from(["workers.dev", "run.app", "appspot.com", "firebaseio.com", "cloudfunctions.net"]))
@@ -80,6 +81,7 @@ class DetectionProperties(unittest.TestCase):
 
     @given(label, label)
     def test_private_email_is_flagged_and_exempt_domains_are_not(self, local, dom):
+        assume(local.lower() != "noreply")  # a bare noreply@ local part is exempt by design
         self.assertEqual(pairs(f"{local}@zz{dom}.io"), [("email", f"{local}@zz{dom}.io")])
         for fine in (f"{local}@example.com", f"{local}@users.noreply.github.com", f"{local}@anthropic.com"):
             self.assertEqual(pairs(fine), [])

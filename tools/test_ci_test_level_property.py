@@ -131,10 +131,10 @@ class WorkflowTextProperties(unittest.TestCase):
     def test_step_run_round_trips_and_picks_the_right_step(self, lines, name):
         assume(name != "Other")
         script = "".join(f"          {l}\n" for l in lines)
-        text = f"steps:\n  - name: Other\n    run: |\n      echo no\n  - name: {name}\n    run: |\n{script}  - name: After\n    run: |\n      echo after\n"
+        text = f"steps:\n  - name: Other\n    run: |\n      @@before@@\n  - name: {name}\n    run: |\n{script}  - name: After\n    run: |\n      @@after@@\n"
         got = level.step_run(text, name)
         self.assertEqual([g.rstrip() for g in got.splitlines()], [l.rstrip() for l in "\n".join(lines).strip().splitlines()])
-        self.assertNotIn("echo no", got)
+        self.assertNotIn("@@before@@", got)
 
 
 
