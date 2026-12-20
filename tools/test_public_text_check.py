@@ -48,6 +48,12 @@ class CheckText(unittest.TestCase):
     def test_emails(self):
         self.assertEqual(kinds("write to info@dllm.io"), [])
         self.assertEqual(kinds("write to info@wahthefox.com"), [])
+        # Any address on the public website's own domain is public too.
+        self.assertEqual(kinds("support@taiwanair.wahthefox.com, A@TaiwanAir.WahTheFox.com"), [])
+        self.assertEqual(kinds("ops@wahthefox.com"), [("email", "ops@wahthefox.com")])
+        # Placeholder and reserved domains are not real addresses.
+        self.assertEqual(kinds("name@host.tld, a@b.test, x@y.invalid, p@q.example, r@s.localhost"), [])
+        self.assertEqual(kinds("x@taiwanair.wahthefox.com.evil.io"), [("email", "x@taiwanair.wahthefox.com.evil.io")])
         self.assertEqual(kinds("Co-Authored-By: Claude <noreply@anthropic.com>"), [])
         self.assertEqual(kinds("icon@2x.png"), [])
         self.assertEqual(kinds("owner is someone@gmail.com"), [("email", "someone@gmail.com")])
@@ -57,6 +63,15 @@ class CheckText(unittest.TestCase):
         self.assertEqual(sorted(kinds("narrowed from 0.0.0.0/0 to ...")), [("ip", "0.0.0.0/0"), ("posture", "0.0.0.0/0")])
         self.assertEqual(kinds("the instance's authorized networks"), [("posture", "authorized networks")])
         self.assertEqual(kinds("it was open to the internet"), [("posture", "open to the internet")])
+        for incident in ("a brute-force attack on the login", "they brute forced the password", "SSH brute force",
+                         "the server was under brute force", "a brute force was detected",
+                         "brute forcing the login", "brute-forcing the password"):
+            self.assertEqual([k for k, _ in kinds(incident)], ["posture"], incident)
+        # A brute-force search is an algorithm, not an incident.
+        for algorithm in ("nearest matches a brute-force scan", "matcher vs brute force", "a brute force search",
+                          "fun nearestMatchesBruteForce()", "positionMatchAgreesWithBruteForce",
+                          "nearestMatchesABruteForceScan"):
+            self.assertEqual(kinds(algorithm), [], algorithm)
         self.assertEqual(kinds("an allow-list of query params"), [])
 
     def test_line_numbers(self):
