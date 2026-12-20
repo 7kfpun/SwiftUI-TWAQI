@@ -93,9 +93,10 @@ final class AppLanguagePropertyTests: XCTestCase {
             if segments.isEmpty { return taken.isEmpty }
             guard taken.count >= 1 else { return false }
             let covered = taken.reduce(0) { $0 + $1.count }
-            if taken.count == segments.count { return true }
-            // Stopped early: it covers enough, and dropping the last would not.
-            return covered >= characters && covered - taken.last!.count < characters
+            // Never more than needed: without its last segment the prefix is still short of the budget.
+            guard covered - taken.last!.count < characters else { return false }
+            // Stopping short of the whole list means the budget was reached.
+            return taken.count == segments.count || covered >= characters
         })
     }
 

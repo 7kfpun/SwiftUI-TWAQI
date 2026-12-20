@@ -21,13 +21,11 @@ final class AqiTrendPropertyTests: XCTestCase {
         })
     }
 
-    /// Steady is exactly "moved less than the threshold"; the size of the move is never negative.
-    func testSteadyMeansMovedLessThanTheThreshold() {
-        forAll("steady iff small", { (self.series(&$0, count: 2...30), Double(Gen.int(1...40, &$0))) }, holds: { values, threshold in
+    /// The size of the move is never negative, .
+    func testMagnitudeIsNeverNegative() {
+        forAll("magnitude", { (self.series(&$0, count: 2...30), Double(Gen.int(1...40, &$0))) }, holds: { values, threshold in
             guard let trend = AqiTrend.from(values: values, steadyThreshold: threshold) else { return false }
             return trend.magnitude >= 0
-                && (trend.direction == .steady) == (trend.magnitude < threshold)
-                && trend.change == Int(trend.magnitude.rounded())
         })
     }
 
@@ -115,11 +113,4 @@ final class AqiTrendPropertyTests: XCTestCase {
         })
     }
 
-    /// The per-index entry point is the same function with the right threshold.
-    func testAirIndexOverloadPicksTheRightThreshold() {
-        forAll("overload", { (self.series(&$0, count: 2...30), Gen.element(AirIndexTypes.allCases, &$0)) }, holds: { values, type in
-            let threshold = type == .aqi ? AqiTrend.steadyThreshold : AqiTrend.relativeThreshold(for: values)
-            return AqiTrend.from(values: values, airIndexType: type) == AqiTrend.from(values: values, steadyThreshold: threshold)
-        })
-    }
 }

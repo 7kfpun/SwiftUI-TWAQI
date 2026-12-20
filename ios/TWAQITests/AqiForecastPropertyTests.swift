@@ -59,25 +59,43 @@ final class AqiForecastPropertyTests: XCTestCase {
         })
     }
 
-    /// A translation is only used when it was made from this row's own text, and never for no language.
-    func testTranslationRequiresTheMapToMatchTheSourceText() {
+    /// A translation is used only when the map's source text is this row's own (trimmed) text; then it is exactly the trimmed text stored for the language. Otherwise there is none.
+    func testTranslationIsTheStoredTextExactlyWhenTheSourceMatches() {
         forAll("translated content", { rng in
             (Self.rows(&rng, count: 1...1)[0], Gen.element(["en", "ja", "zh-Hant", "fr"], &rng))
         }, holds: { row, language in
             XCTAssertNil(row.translatedContent(nil))
-            guard let text = row.translatedContent(language) else { return true }
-            let source = row.content?.trimmingCharacters(in: .whitespacesAndNewlines)
-            return source?.isEmpty == false
-                && row.contentI18n?["zh-Hant"]?.trimmingCharacters(in: .whitespacesAndNewlines) == source
-                && !text.isEmpty && text == text.trimmingCharacters(in: .whitespacesAndNewlines)
+            let trim = { (text: String?) in text?.trimmingCharacters(in: .whitespacesAndNewlines) }
+            let source = trim(row.content) ?? ""
+            let stored = trim(row.contentI18n?[language]) ?? ""
+            let matches = !source.isEmpty && trim(row.contentI18n?["zh-Hant"]) == source
+            return row.translatedContent(language) == (matches && !stored.isEmpty ? stored : nil)
         })
     }
 
-    /// The colour band of a row is the AQI band, and a missing AQI is "unknown", never a crash.
-    func testRowStatusFollowsItsAqi() {
-        forAll("row status", { Self.rows(&$0, count: 1...1)[0] }, holds: { row in
-            row.status == AirStatuses.checkAirStatus(airIndexType: .aqi, value: Double(row.aqi ?? 0))
-                && ((row.aqi ?? 0) == 0) == (row.status == .unknown) || (row.aqi ?? 0) >= 1_000
+    /// With no map, or a map made from other text, there is never a translation.
+    func testNoTranslationWithoutAMatchingSource() {
+        forAll("no translation", { (Self.rows(&$0, count: 1...1)[0], Gen.string(&$0), Gen.string(&$0)) }, holds: { row, other, text in
+            var changed = row
+            changed.contentI18n = ["zh-Hant": "不同的原文" + other, "en": text + "x"]
+            changed.contentI18n?["zh-Hant"] = (row.content ?? "") + "（舊）"
+            var bare = row
+            bare.contentI18n = nil
+            return changed.translatedContent("en") == nil && bare.translatedContent("en") == nil
+        })
+    }
+
+    /// No AQI and an AQI of zero are "unknown"; a higher AQI never lands in a lower band.
+    func testRowStatusIsUnknownWithoutAReadingAndNeverFallsAsTheAqiRises() {
+        func row(_ aqi: Int?) -> AqiForecast {
+            AqiForecast(area: "北部", forecastDate: "2026-11-10", aqi: aqi, majorPollutant: nil, minorPollutant: nil,
+                        minorPollutantAqi: nil, content: nil, publishTime: nil)
+        }
+        XCTAssertEqual(row(nil).status, .unknown)
+        XCTAssertEqual(row(0).status, .unknown)
+        forAll("row status", { (Gen.int(1...300, &$0), Gen.int(0...100, &$0)) }, holds: { aqi, extra in
+            let low = row(aqi).status, high = row(aqi + extra).status
+            return low != .unknown && high != .unknown && low.level <= high.level
         })
     }
 
@@ -215,11 +233,10 @@ final class AqiForecastPropertyTests: XCTestCase {
         })
     }
 
-    func testGarbageNeverParsesOrCrashes() {
-        forAll("garbage", { Gen.string(&$0) }, holds: { text in
-            _ = AqiForecastDates.parsePublishTime(text)
-            _ = AqiForecastDates.daysFromToday(text)
-            return true
+    /// Text with no digits is not a date: both parsers decline it, and never crash.
+    func testTextWithoutDigitsIsNeverADate() {
+        forAll("garbage", { Gen.string(&$0).filter { !$0.isNumber } }, holds: { text in
+            AqiForecastDates.parsePublishTime(text) == nil && AqiForecastDates.daysFromToday(text) == nil
         })
     }
 
@@ -231,18 +248,19 @@ final class AqiForecastPropertyTests: XCTestCase {
         }
     }
 
-    func testPollutantDisplayDropsBlanksAndKeepsChineseAsGiven() {
-        let known = ["細懸浮微粒", "懸浮微粒", "臭氧8小時", "臭氧八小時", "臭氧", "二氧化氮", "二氧化硫", "一氧化碳"]
+    /// English shows each known pollutant's own symbol, whatever surrounds the name; names it does not know are left as written in both languages.
+    func testEnglishSymbolsForKnownNamesAndUnknownNamesUnchanged() {
+        let symbols = ["細懸浮微粒": "PM2.5", "懸浮微粒": "PM10", "臭氧8小時": "O₃ (8h)", "臭氧八小時": "O₃ (8h)",
+                       "臭氧": "O₃", "二氧化氮": "NO₂", "二氧化硫": "SO₂", "一氧化碳": "CO"]
         forAll("pollutant", { rng in
-            ((Gen.bool(&rng) ? Gen.element(known, &rng) : Gen.string(&rng)), Gen.element(["", " ", "\t"], &rng), Gen.bool(&rng))
-        }, holds: { raw, padding, chinese in
-            let trimmed = raw.trimmingCharacters(in: .whitespaces)
-            let shown = AqiForecastPollutant.display(padding + raw + padding, chinese: chinese)
-            if trimmed.isEmpty || trimmed == "-" { return shown == nil }
-            guard let shown = shown, !shown.isEmpty else { return false }
-            if chinese { return shown == trimmed }
-            // English shows a symbol for known names and the raw name otherwise; never the Chinese for a known one.
-            return !known.contains(trimmed) || !shown.contains(where: { $0.unicodeScalars.contains { $0.properties.isIdeographic } })
+            (Gen.element(Array(symbols.keys), &rng), Gen.element(["", " ", "\t"], &rng), Gen.string(maxLength: 6, &rng))
+        }, holds: { name, padding, other in
+            guard AqiForecastPollutant.display(padding + name + padding, chinese: false) == symbols[name] else { return false }
+            let unknown = other.filter { $0.isASCII && $0.isLetter }
+            guard !unknown.isEmpty else { return true }
+            return AqiForecastPollutant.display(unknown, chinese: false) == unknown
+                && AqiForecastPollutant.display(unknown, chinese: true) == unknown
         })
     }
+
 }
