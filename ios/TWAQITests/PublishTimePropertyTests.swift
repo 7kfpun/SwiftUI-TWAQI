@@ -13,6 +13,8 @@ final class PublishTimePropertyTests: XCTestCase {
     private static let zones = ["America/New_York", "Europe/London", "Pacific/Auckland", "Asia/Taipei", "Pacific/Kiritimati", "UTC"]
     private let anchor = Date(timeIntervalSince1970: 1_790_000_000)
 
+    /// Swaps the process-wide default time zone for `body`. Safe only while XCTest runs this class
+    /// serially; if parallel testing is ever turned on, these tests must opt out of it.
     private func withDeviceZone<T>(_ id: String, _ body: () throws -> T) rethrows -> T {
         let saved = NSTimeZone.default
         NSTimeZone.default = TimeZone(identifier: id)!
@@ -79,10 +81,15 @@ final class PublishTimePropertyTests: XCTestCase {
         })
     }
 
-    /// The Gregorian year is always the one shown, for the readings of any year.
+    /// The Gregorian year is always the one shown, for the readings of any year: the only
+    /// four-digit number in the text is that year, never the Buddhist-calendar one (year + 543).
     func testDateTimeShowsTheGregorianYear() {
+        let fourDigits = try! NSRegularExpression(pattern: "(?<![0-9])[0-9]{4}(?![0-9])")
         forAll("year", wall, holds: { wall in
-            wall.text.asPublishDateTime.contains(String(wall.year))
+            let text = wall.text.asPublishDateTime
+            let years = fourDigits.matches(in: text, range: NSRange(text.startIndex..., in: text))
+                .compactMap { Range($0.range, in: text).map { Int(text[$0]) } ?? nil }
+            return years == [wall.year]
         })
     }
 }

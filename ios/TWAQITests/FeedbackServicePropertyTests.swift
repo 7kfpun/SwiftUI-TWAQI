@@ -40,7 +40,7 @@ final class FeedbackServicePropertyTests: XCTestCase {
     /// The rating is always 1...5; a rating already in range is untouched; out of range lands on the nearest end.
     func testRatingIsClampedToTheNearestStar() {
         forAll("rating", { Gen.int(-1_000...1_000, &$0) }, holds: { rating in
-            let made = self.make(rating, "m", nil, nil, "a@b.co", false)
+            let made = self.make(rating, "m", nil, nil, "a@example.com", false)
             return made.rating == min(5, max(1, rating))
         })
     }
@@ -68,7 +68,7 @@ final class FeedbackServicePropertyTests: XCTestCase {
         forAll("encode", { rng in
             (Gen.string(&rng), Gen.int(0...2, &rng) == 0 ? nil : Gen.string(&rng), Gen.int(0...2, &rng) == 0 ? nil : Gen.string(&rng))
         }, holds: { message, other, name in
-            let made = self.make(4, message, other, name, "a@b.co", true)
+            let made = self.make(4, message, other, name, "a@example.com", true)
             let data = try JSONEncoder().encode(made)
             let object = try XCTUnwrap(JSONSerialization.jsonObject(with: data) as? [String: Any])
             guard object["status"] == nil, object["archived"] == nil else { return false }
