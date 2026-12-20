@@ -118,3 +118,7 @@ ios/fastlane/.vision_upload/
 # Xcode write a second Package.resolved here. The one that counts is
 # ios/TWAQI.xcworkspace/xcshareddata/swiftpm/Package.resolved.
 ios/TWAQI.xcodeproj/project.xcworkspace/xcshareddata/swiftpm/
+
+# Property tests (tools/): local venv and Hypothesis cache
+.venv-pbt/
+.hypothesis/

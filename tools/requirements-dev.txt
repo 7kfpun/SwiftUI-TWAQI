@@ -1,0 +1,2 @@
+# Property-based tests for the Python tools (test_*_property.py). Pinned exactly.
+hypothesis==6.141.1
