@@ -51,6 +51,8 @@ class CheckText(unittest.TestCase):
         # Any address on the public website's own domain is public too.
         self.assertEqual(kinds("support@taiwanair.wahthefox.com, A@TaiwanAir.WahTheFox.com"), [])
         self.assertEqual(kinds("ops@wahthefox.com"), [("email", "ops@wahthefox.com")])
+        # Placeholder and reserved domains are not real addresses.
+        self.assertEqual(kinds("name@host.tld, a@b.test, x@y.invalid"), [])
         self.assertEqual(kinds("x@taiwanair.wahthefox.com.evil.io"), [("email", "x@taiwanair.wahthefox.com.evil.io")])
         self.assertEqual(kinds("Co-Authored-By: Claude <noreply@anthropic.com>"), [])
         self.assertEqual(kinds("icon@2x.png"), [])
@@ -61,6 +63,10 @@ class CheckText(unittest.TestCase):
         self.assertEqual(sorted(kinds("narrowed from 0.0.0.0/0 to ...")), [("ip", "0.0.0.0/0"), ("posture", "0.0.0.0/0")])
         self.assertEqual(kinds("the instance's authorized networks"), [("posture", "authorized networks")])
         self.assertEqual(kinds("it was open to the internet"), [("posture", "open to the internet")])
+        self.assertEqual(kinds("a brute-force attack on the login"), [("posture", "brute-force attack")])
+        self.assertEqual(kinds("they brute forced the password"), [("posture", "brute forced")])
+        # A brute-force search is an algorithm, not an incident.
+        self.assertEqual(kinds("nearest matches a brute-force scan; fun nearestMatchesBruteForce()"), [])
         self.assertEqual(kinds("an allow-list of query params"), [])
 
     def test_line_numbers(self):
